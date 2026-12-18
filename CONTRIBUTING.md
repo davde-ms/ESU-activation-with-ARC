@@ -5,6 +5,7 @@
 - Target PowerShell 7.x.
 - Preserve public parameters, aliases, accepted values, CSV columns, output objects, exit codes, and both authentication paths unless a breaking change is explicitly approved.
 - Do not use a live Azure tenant for automated validation. Mock authentication and REST calls.
+- Format dates and times with an explicit invariant culture, for example `(Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [cultureinfo]::InvariantCulture)`, and don't use `Get-Date -Format`. Otherwise, the caller's regional settings change the calendar and separators, for example a year of 2569 or a time of `13.57.24`. `tests/CultureInvariantDates.Tests.ps1` enforces this for every script.
 
 ## Encoding
 

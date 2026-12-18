@@ -1074,7 +1074,8 @@ foreach ($preflight in $preflightRecords) {
     }
 
     try {
-        $timestamp = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+        # Written to the extension settings, so the UTC format must not depend on the caller's culture or calendar.
+        $timestamp = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [cultureinfo]::InvariantCulture)
         $body = ConvertTo-ExtensionRequestBody -Preflight $preflight -Timestamp $timestamp
         $response = Invoke-ArmRequest -Uri (Get-ExtensionUri $item) -Method PUT -Headers $headers -Body $body
         if ($response.StatusCode -notin @(200, 201, 202)) { throw "Extension update failed (HTTP $($response.StatusCode))." }

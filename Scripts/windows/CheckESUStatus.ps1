@@ -314,7 +314,7 @@ function Get-ESULicenseStatus {
             Location = $response.location
             ProvisioningState = $response.properties.provisioningState
             Status = "Unknown"
-            LastChecked = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+            LastChecked = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [cultureinfo]::InvariantCulture)
             ErrorMessage = $null
         }
 
@@ -378,7 +378,7 @@ function Get-ESULicenseStatus {
             Location = $null
             ProvisioningState = $null
             Status = "Error"
-            LastChecked = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+            LastChecked = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [cultureinfo]::InvariantCulture)
             ErrorMessage = $_.Exception.Message
         }
     }
@@ -552,7 +552,7 @@ if ($csvFilePath) {
                 Location = $null
                 ProvisioningState = $null
                 Status = "Error"
-                LastChecked = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+                LastChecked = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [cultureinfo]::InvariantCulture)
                 ErrorMessage = "CSV row validation failed"
             }
             continue

@@ -1050,7 +1050,8 @@ foreach ($preflight in $preflightRecords) {
         }
         $preflight = $fresh
 
-        $consentTimestamp = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+        # The consent can't be rewritten, so its format must not depend on the caller's culture or calendar.
+        $consentTimestamp = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [cultureinfo]::InvariantCulture)
         $body = ConvertTo-ExtensionRequestBody -Preflight $preflight -ConsentTimestamp $consentTimestamp
         $response = Invoke-ArmRequest -Uri (Get-ExtensionUri $item) -Method PUT -Headers $headers -Body $body
         if ($response.StatusCode -notin @(200, 201, 202)) { throw "Extension update failed (HTTP $($response.StatusCode))." }

@@ -10,6 +10,7 @@ function Invoke-LicenseScenario {
         [string]$Scenario = 'Empty',
         [string]$AdditionalArguments = '-LicenseType Paid -AttestSoftwareAssurance',
         [string]$CsvContent,
+        [string]$Culture,
         [switch]$ServicePrincipal
     )
 
@@ -160,6 +161,7 @@ function global:Invoke-WebRequest {
 }
 
 `$token = [pscustomobject]@{ ExpiresOn = (Get-Date).AddMinutes(30); Token = ConvertTo-SecureString 'fictitious-user-token' -AsPlainText -Force }
+if (-not [string]::IsNullOrEmpty('$Culture')) { [System.Globalization.CultureInfo]::CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('$Culture') }
 & '$escapedScriptPath' $targetArguments $authenticationArguments -Confirm:`$false
 exit `$LASTEXITCODE
 "@
@@ -340,6 +342,14 @@ Describe 'SetSQLServerLicenseType changes only an empty LicenseType' {
         ([string]$settings.ConsentToRecurringPAYG.ConsentTimestamp) | Should Match '^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ$'
         $result.Output | Should Match 'RECURRING BILLING CONSENT'
         $result.Output | Should Match 'reinstalling the extension'
+    }
+
+    It 'records the consent timestamp in the documented UTC format under any culture' {
+        foreach ($culture in @('th-TH', 'da-DK')) {
+            $result = Invoke-LicenseScenario -Culture $culture -AdditionalArguments '-LicenseType PAYG -AcceptPaygBilling -ConsentToRecurringPAYG'
+            $result.ExitCode | Should Be 0
+            ([string](Get-PutSetting -Result $result).ConsentToRecurringPAYG.ConsentTimestamp) | Should Match '^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ$'
+        }
     }
 
     It 'leaves an existing ConsentToRecurringPAYG unchanged' {

@@ -246,6 +246,31 @@ Describe 'CheckSQLServerESUStatus ARM and correlation behavior' {
         ($result.Output | Out-String) | Should Not Match 'fictitious-access-token|Authorization|Bearer'
     }
 
+    It 'honors an HTTP-date Retry-After header under any culture' {
+        $tokens = $null
+        $errors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors)
+        $definitions = @(foreach ($name in @('Get-HeaderValue', 'Get-RetryDelaySeconds')) {
+            $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
+            }, $true).Extent.Text
+        }) -join [Environment]::NewLine
+        foreach ($culture in @('th-TH', 'ar-SA')) {
+            # A separate process keeps the culture change and the function's script scope out of the test session.
+            $command = $definitions + [Environment]::NewLine + @"
+`$script:Configuration = @{ MaximumRetryDelaySeconds = 8 }
+[System.Globalization.CultureInfo]::CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('$culture')
+`$retryAt = [datetimeoffset]::UtcNow.AddSeconds(6).ToString('r', [cultureinfo]::InvariantCulture)
+Get-RetryDelaySeconds -Headers @{ 'Retry-After' = `$retryAt } -FallbackSeconds 1
+"@
+            $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+            $delay = @(& (Join-Path $PSHOME 'pwsh.exe') -NoLogo -NoProfile -NonInteractive -EncodedCommand $encoded)
+            $delay.Count | Should Be 1
+            ([int]$delay[0] -ge 4 -and [int]$delay[0] -le 8) | Should Be $true
+        }
+    }
+
     It 'uses a CSV row subscription override in provider, inventory, machine, and extension URIs' {
         $csv = @"
 SubscriptionId,ServerResourceGroupName,ARCServerName

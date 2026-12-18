@@ -618,7 +618,7 @@ function Write-Logfile  {
     [ValidateSet("INFO", "WARNING", "ERROR", "SUCCESS")]
     [string] $level = "INFO"
     )
-    $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    $timestamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [cultureinfo]::InvariantCulture)
     $logMessage = "[$timestamp] [$level] $message"
     
     # Sortie vers la console avec les couleurs appropriées

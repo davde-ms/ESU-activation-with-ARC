@@ -10,6 +10,7 @@ function Invoke-SetScenario {
         [string]$Scenario = 'Normal',
         [string]$AdditionalArguments,
         [string]$CsvContent,
+        [string]$Culture,
         [switch]$ServicePrincipal
     )
 
@@ -182,6 +183,7 @@ function global:Invoke-WebRequest {
 }
 
 `$token = [pscustomobject]@{ ExpiresOn = (Get-Date).AddMinutes(30); Token = ConvertTo-SecureString 'fictitious-user-token' -AsPlainText -Force }
+if (-not [string]::IsNullOrEmpty('$Culture')) { [System.Globalization.CultureInfo]::CurrentCulture = [System.Globalization.CultureInfo]::GetCultureInfo('$Culture') }
 & '$escapedScriptPath' $targetArguments $authenticationArguments $effectiveArguments -Confirm:`$false
 exit `$LASTEXITCODE
 "@
@@ -307,6 +309,15 @@ Describe 'SetSQLServerESUSubscription exact mutation behavior' {
         $body.properties.settings.UseEsuPhysicalCoreLicense.Unknown.Keep | Should Be 'yes'
         $body.properties.forceUpdateTag | Should Be 'existing-tag'
         $put.Body | Should Not Match 'systemData|instanceView|provisioningState|protectedSettings|response-only|must-not-copy'
+    }
+
+    It 'writes esuLastUpdatedTimestamp in the documented UTC format under any culture' {
+        foreach ($culture in @('th-TH', 'da-DK')) {
+            $result = Invoke-SetScenario -Culture $culture
+            $result.ExitCode | Should Be 0
+            $put = $result.Calls | Where-Object Method -eq 'PUT' | Select-Object -First 1
+            $put.Body | Should Match '"esuLastUpdatedTimestamp":"20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"'
+        }
     }
 
     It 'accepts legacy string state input but writes a JSON Boolean' {
