@@ -258,7 +258,7 @@ function Write-Logfile {
         [string]$level = "INFO"
     )
 
-    $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    $timestamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [cultureinfo]::InvariantCulture)
     $logMessage = "[$timestamp] [$level] $message"
 
     switch ($level) {
@@ -1208,11 +1208,11 @@ if ($pendingItems.Count -gt 0) {
     $inventoryPath = if (-not [string]::IsNullOrWhiteSpace($inventoryFilePath)) {
         $inventoryFilePath
     } else {
-        Join-Path (Get-Location) "ESULicenseDeletionInventory-$(Get-Date -Format 'yyyyMMdd-HHmmss').csv"
+        Join-Path (Get-Location) "ESULicenseDeletionInventory-$((Get-Date).ToString('yyyyMMdd-HHmmss', [cultureinfo]::InvariantCulture)).csv"
     }
 
     try {
-        $exportedAtUtc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+        $exportedAtUtc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [cultureinfo]::InvariantCulture)
         # The inventory is a local audit file, so it is written during previews as well.
         ConvertTo-InventoryRow -planItems $pendingItems -exportedAtUtc $exportedAtUtc |
             Export-Csv -Path $inventoryPath -NoTypeInformation -Encoding utf8 -WhatIf:$false -Confirm:$false -ErrorAction Stop

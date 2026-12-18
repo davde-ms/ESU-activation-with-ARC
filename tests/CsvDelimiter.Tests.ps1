@@ -40,7 +40,7 @@ Describe 'CSV delimiter rollout consistency' {
                 $importsChecked++
             }
         }
-        $importsChecked | Should Be 10
+        $importsChecked | Should Be 11
     }
 
     It 'keeps the same detection function in every CSV input script' {
@@ -54,6 +54,7 @@ Describe 'CSV delimiter rollout consistency' {
             'sql\InstallSQLServerArcExtension.ps1'
             'sql\SetSQLServerESUSubscription.ps1'
             'sql\SetSQLServerLicenseType.ps1'
+            'sql\SetSQLServerPAYGLicense.ps1'
             'sql\TestSQLServerArcESUPrerequisites.ps1'
         )
         $referenceBody = (Get-DelimitedCsvFunctionAst -Path $referencePath).Body.Extent.Text -replace "`r`n", "`n"

@@ -1,0 +1,77 @@
+// Run in Azure Resource Graph Explorer, set the values below, then download the
+// result as CSV for SetSQLServerPAYGLicense.ps1. Every returned row switches the
+// whole host to PAYG: hourly Azure billing for the SQL Server software license of
+// every SQL Server instance on that host.
+// Select the current LicenseType values to include ('TRUE' or 'FALSE'):
+//   IncludeEmpty       -> hosts whose LicenseType is empty ("Configuration needed").
+//   IncludePaid        -> hosts licensed with Software Assurance or a SQL Server
+//                         subscription (Paid).
+//   IncludeLicenseOnly -> hosts set to LicenseOnly.
+// CurrentLicenseType is filled from the live value; the script changes a host only
+// while that value still matches. Hosts already using PAYG are never returned.
+// No rows are returned until AcceptPaygBilling = 'TRUE'.
+// ConsentToRecurringPAYG: 'TRUE' only for CSP-managed subscriptions; Microsoft
+// states that it can't be changed without reinstalling the extension.
+// ConfirmPhysicalCoreLicensePayg: hosts configured to use a physical-core license
+// (UsePhysicalCoreLicense) are left out while it is 'FALSE'. Set it to 'TRUE' only
+// after you verify that every SQL Server license covering those hosts uses the
+// PAYG billing plan; it is then written to their rows only.
+resources
+| extend
+    IncludeEmpty = 'FALSE',
+    IncludePaid = 'FALSE',
+    IncludeLicenseOnly = 'FALSE',
+    AcceptPaygBilling = 'FALSE',
+    ConsentToRecurringPAYG = 'FALSE',
+    ConfirmPhysicalCoreLicensePayg = 'FALSE'
+| where type =~ 'microsoft.hybridcompute/machines/extensions'
+| where name =~ 'WindowsAgent.SqlServer' or tostring(properties.type) =~ 'WindowsAgent.SqlServer'
+| extend RawLicenseType = tostring(properties.settings.LicenseType)
+| extend CurrentLicenseType = case(
+    isempty(RawLicenseType), 'Empty',
+    RawLicenseType =~ 'Paid', 'Paid',
+    RawLicenseType =~ 'LicenseOnly', 'LicenseOnly',
+    'Other')
+| extend PhysicalCoreLicenseApplied =
+    tolower(tostring(properties.settings.UsePhysicalCoreLicense.IsApplied)) == 'true' or
+    tolower(tostring(properties.settings.UsePhysicalCoreLicense)) == 'true'
+| extend MachineResourceId = tolower(substring(id, 0, indexof(tolower(id), '/extensions/')))
+| project
+    MachineResourceId,
+    CurrentLicenseType,
+    PhysicalCoreLicenseApplied,
+    IncludeEmpty = toupper(IncludeEmpty),
+    IncludePaid = toupper(IncludePaid),
+    IncludeLicenseOnly = toupper(IncludeLicenseOnly),
+    AcceptPaygBilling = toupper(AcceptPaygBilling),
+    ConsentToRecurringPAYG = toupper(ConsentToRecurringPAYG),
+    ConfirmPhysicalCoreLicensePayg = toupper(ConfirmPhysicalCoreLicensePayg)
+| where (CurrentLicenseType == 'Empty' and IncludeEmpty == 'TRUE') or
+    (CurrentLicenseType == 'Paid' and IncludePaid == 'TRUE') or
+    (CurrentLicenseType == 'LicenseOnly' and IncludeLicenseOnly == 'TRUE')
+| where AcceptPaygBilling == 'TRUE' and ConsentToRecurringPAYG in ('TRUE', 'FALSE') and
+    ConfirmPhysicalCoreLicensePayg in ('TRUE', 'FALSE')
+| where not(PhysicalCoreLicenseApplied) or ConfirmPhysicalCoreLicensePayg == 'TRUE'
+| join kind=inner (
+    resources
+    | where type =~ 'microsoft.hybridcompute/machines'
+    | where tostring(properties.status) =~ 'Connected'
+    | where tostring(properties.osType) =~ 'Windows' or tostring(properties.osName) has 'Windows'
+    // Match the script's name validation so every returned row is accepted.
+    | where resourceGroup matches regex @'^[a-zA-Z0-9_().-]{1,90}$' and not(resourceGroup endswith '.')
+    | where name matches regex @'^[a-zA-Z0-9_.-]{1,54}$'
+    | project
+        MachineResourceId = tolower(id),
+        SubscriptionId = subscriptionId,
+        ServerResourceGroupName = resourceGroup,
+        ARCServerName = name
+) on MachineResourceId
+| project
+    SubscriptionId,
+    ServerResourceGroupName,
+    ARCServerName,
+    CurrentLicenseType,
+    AcceptPaygBilling,
+    ConsentToRecurringPAYG,
+    ConfirmPhysicalCoreLicensePayg = iff(PhysicalCoreLicenseApplied, 'TRUE', 'FALSE')
+| order by SubscriptionId asc, ServerResourceGroupName asc, ARCServerName asc

@@ -765,7 +765,7 @@ function Get-PreflightRecord {
             $licenseRemedy = if ([string]::IsNullOrWhiteSpace($effectiveLicense)) {
                 'The license owner must decide the correct value and set it separately, for example with SetSQLServerLicenseType.ps1 (fills an empty LicenseType only), then re-run this script.'
             } else {
-                'The license owner must decide whether a change is legitimate and make it separately (Azure portal, or Microsoft''s modify-arc-sql-license-type.ps1 sample), then re-run this script.'
+                'The license owner must decide whether a change is legitimate and make it separately (SetSQLServerPAYGLicense.ps1 to switch to PAYG, the Azure portal, or Microsoft''s modify-arc-sql-license-type.ps1 sample), then re-run this script.'
             }
             throw "Current LicenseType is $licenseLabel; Microsoft requires Paid or PAYG for Arc-enabled SQL Server ESUs. No change was made. This script never changes LicenseType because it is a host-wide licensing attestation or billing decision. $licenseRemedy Server+CAL hosts must remain LicenseOnly; see docs/English/sql/SetSQLServerESUSubscription.md#why-licensetype-is-never-changed."
         }
@@ -1074,7 +1074,8 @@ foreach ($preflight in $preflightRecords) {
     }
 
     try {
-        $timestamp = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+        # Written to the extension settings, so the UTC format must not depend on the caller's culture or calendar.
+        $timestamp = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [cultureinfo]::InvariantCulture)
         $body = ConvertTo-ExtensionRequestBody -Preflight $preflight -Timestamp $timestamp
         $response = Invoke-ArmRequest -Uri (Get-ExtensionUri $item) -Method PUT -Headers $headers -Body $body
         if ($response.StatusCode -notin @(200, 201, 202)) { throw "Extension update failed (HTTP $($response.StatusCode))." }

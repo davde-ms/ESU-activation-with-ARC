@@ -9,7 +9,7 @@
 
 Il est conçu pour :
 
-- **Ne jamais écraser une valeur existante.** Un hôte qui a déjà la valeur demandée est signalé comme `AlreadyCompliant`. Un hôte qui a une autre valeur échoue à la validation préalable et n'est pas modifié. Pour modifier une valeur existante, utilisez le portail Azure ou l'exemple Microsoft [modify-arc-sql-license-type.ps1](https://github.com/microsoft/sql-server-samples/tree/master/samples/manage/azure-arc-enabled-sql-server/modify-license-type) après une décision de licence.
+- **Ne jamais écraser une valeur existante.** Un hôte qui a déjà la valeur demandée est signalé comme `AlreadyCompliant`. Un hôte qui a une autre valeur échoue à la validation préalable et n'est pas modifié. Pour faire passer une valeur existante à `PAYG`, utilisez [SetSQLServerPAYGLicense.ps1](SetSQLServerPAYGLicense.md). Pour toute autre modification, utilisez le portail Azure ou l'exemple Microsoft [modify-arc-sql-license-type.ps1](https://github.com/microsoft/sql-server-samples/tree/master/samples/manage/azure-arc-enabled-sql-server/modify-license-type) après une décision de licence.
 - **Ne jamais activer ni annuler les ESU.** Il ne modifie pas `enableExtendedSecurityUpdates`. Exécutez ensuite [SetSQLServerESUSubscription.ps1](SetSQLServerESUSubscription.md) séparément.
 - **Préserver tous les autres paramètres publics de l'extension**, les étiquettes et les propriétés de l'extension au moyen d'un GET-fusion-PUT vérifié. Les paramètres protégés ne sont jamais copiés.
 
@@ -169,7 +169,7 @@ Chaque résultat contient `RowNumber`, `SubscriptionId`, `ResourceGroupName`, `M
 | Symptôme | Vérification |
 | --- | --- |
 | Erreur de confirmation | Fournissez uniquement la confirmation correspondant à la valeur choisie, et seulement après la décision du propriétaire des licences. |
-| « never overwrites an existing value » | L'hôte a déjà un `LicenseType`. Modifiez-le uniquement dans le portail Azure ou avec l'exemple Microsoft après une décision de licence. |
+| « never overwrites an existing value » | L'hôte a déjà un `LicenseType`. Pour le faire passer à `PAYG`, utilisez [SetSQLServerPAYGLicense.ps1](SetSQLServerPAYGLicense.md); sinon, modifiez-le uniquement dans le portail Azure ou avec l'exemple Microsoft après une décision de licence. |
 | Instance Enterprise ou inventaire manquant bloquant `Paid` | Si Enterprise est signalé, confirmez que chaque instance Enterprise de l'hôte est sous licence par cœur avant d'ajouter `ConfirmCoreBasedEnterpriseLicense`; un hôte Enterprise Server+CAL doit être `LicenseOnly`. Si l'inventaire est manquant, actualisez-le et réexécutez, ou ajoutez `ConfirmCoreBasedEnterpriseLicense` uniquement après avoir vérifié les licences de l'hôte de façon indépendante. |
 | `LicenseOnly` refusé lorsque les ESU sont activées | Annulez d'abord l'abonnement ESU avec [SetSQLServerESUSubscription.ps1](SetSQLServerESUSubscription.md) `-Action Disable`. |
 | Avertissement d'abonnement CSP avec `PAYG` | Arrêtez, puis réexécutez avec `ConsentToRecurringPAYG` uniquement si l'abonnement est géré par un CSP. |

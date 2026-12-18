@@ -360,7 +360,8 @@ function Get-RetryDelaySeconds {
         return [math]::Min($seconds, $script:Configuration.MaximumRetryDelaySeconds)
     }
     $retryDate = [datetimeoffset]::MinValue
-    if ([datetimeoffset]::TryParse($retryAfter, [ref]$retryDate)) {
+    # HTTP dates use English names and the Gregorian calendar regardless of the caller's culture.
+    if ([datetimeoffset]::TryParse($retryAfter, [cultureinfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::None, [ref]$retryDate)) {
         $dateDelay = [int][math]::Ceiling(($retryDate - [datetimeoffset]::UtcNow).TotalSeconds)
         return [math]::Min([math]::Max($dateDelay, 0), $script:Configuration.MaximumRetryDelaySeconds)
     }

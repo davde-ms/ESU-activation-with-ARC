@@ -690,7 +690,7 @@ function Write-Logfile  {
     [Alias("m")]
     [string] $message
     )
-    $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    $timestamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss', [cultureinfo]::InvariantCulture)
     Write-Output ("[$timestamp] " + $message)
 }
 

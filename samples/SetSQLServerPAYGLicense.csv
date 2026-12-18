@@ -1,0 +1,4 @@
+SubscriptionId,ServerResourceGroupName,ARCServerName,CurrentLicenseType,AcceptPaygBilling,ConsentToRecurringPAYG,ConfirmPhysicalCoreLicensePayg
+11111111-1111-1111-1111-111111111111,rg-example-arc,sql-host-01,Paid,TRUE,FALSE,FALSE
+11111111-1111-1111-1111-111111111111,rg-example-arc,sql-host-02,LicenseOnly,TRUE,FALSE,FALSE
+11111111-1111-1111-1111-111111111111,rg-example-arc,sql-host-03,Empty,TRUE,FALSE,FALSE
