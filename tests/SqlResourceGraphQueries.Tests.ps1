@@ -39,6 +39,13 @@ Describe 'SQL Azure Resource Graph CSV queries' {
                 'AttestSoftwareAssurance', 'AcceptPaygBilling', 'ConsentToRecurringPAYG',
                 'ConfirmCoreBasedEnterpriseLicense'
             )
+        },
+        @{
+            File = 'SetSQLServerPAYGLicense.kql'
+            Columns = @(
+                'SubscriptionId', 'ServerResourceGroupName', 'ARCServerName', 'CurrentLicenseType',
+                'AcceptPaygBilling', 'ConsentToRecurringPAYG', 'ConfirmPhysicalCoreLicensePayg'
+            )
         }
     )
 
@@ -90,5 +97,24 @@ Describe 'SQL Azure Resource Graph CSV queries' {
     It 'ships a license sample CSV with the exact script columns' {
         $header = (Get-Content -LiteralPath (Join-Path $repositoryRoot 'samples/SetSQLServerLicenseType.csv') -TotalCount 1)
         $header | Should Be 'SubscriptionId,ServerResourceGroupName,ARCServerName,LicenseType,AttestSoftwareAssurance,AcceptPaygBilling,ConsentToRecurringPAYG,ConfirmCoreBasedEnterpriseLicense'
+    }
+
+    It 'returns only reviewed non-PAYG hosts and defaults PAYG billing choices to false' {
+        $query = Get-Content -LiteralPath (Join-Path $repositoryRoot 'samples/SetSQLServerPAYGLicense.kql') -Raw
+        foreach ($field in @('IncludeEmpty', 'IncludePaid', 'IncludeLicenseOnly', 'AcceptPaygBilling', 'ConsentToRecurringPAYG', 'ConfirmPhysicalCoreLicensePayg')) {
+            $query | Should Match "$field = 'FALSE'"
+            $query | Should Match "$field = toupper\($field\)"
+        }
+        $query | Should Match "where AcceptPaygBilling == 'TRUE'"
+        $query | Should Match "where not\(PhysicalCoreLicenseApplied\) or ConfirmPhysicalCoreLicensePayg == 'TRUE'"
+        $query | Should Match "ConfirmPhysicalCoreLicensePayg = iff\(PhysicalCoreLicenseApplied, 'TRUE', 'FALSE'\)"
+        $query | Should Not Match "'PAYG'"
+        $query | Should Match "resourceGroup matches regex @'\^\[a-zA-Z0-9_\(\)\.-\]\{1,90\}\$' and not\(resourceGroup endswith '\.'\)"
+        $query | Should Match "name matches regex @'\^\[a-zA-Z0-9_\.-\]\{1,54\}\$'"
+    }
+
+    It 'ships a PAYG sample CSV with the exact script columns' {
+        $header = (Get-Content -LiteralPath (Join-Path $repositoryRoot 'samples/SetSQLServerPAYGLicense.csv') -TotalCount 1)
+        $header | Should Be 'SubscriptionId,ServerResourceGroupName,ARCServerName,CurrentLicenseType,AcceptPaygBilling,ConsentToRecurringPAYG,ConfirmPhysicalCoreLicensePayg'
     }
 }

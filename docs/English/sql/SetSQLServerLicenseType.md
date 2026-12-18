@@ -9,7 +9,7 @@
 
 It deliberately:
 
-- **Never overwrites an existing value.** A host that already has the requested value is reported as `AlreadyCompliant`. A host with any other value fails preflight and isn't changed. To change an existing value, use the Azure portal or Microsoft's [modify-arc-sql-license-type.ps1](https://github.com/microsoft/sql-server-samples/tree/master/samples/manage/azure-arc-enabled-sql-server/modify-license-type) sample after a licensing decision.
+- **Never overwrites an existing value.** A host that already has the requested value is reported as `AlreadyCompliant`. A host with any other value fails preflight and isn't changed. To switch an existing value to `PAYG`, use [SetSQLServerPAYGLicense.ps1](SetSQLServerPAYGLicense.md). For any other change, use the Azure portal or Microsoft's [modify-arc-sql-license-type.ps1](https://github.com/microsoft/sql-server-samples/tree/master/samples/manage/azure-arc-enabled-sql-server/modify-license-type) sample after a licensing decision.
 - **Never enables or cancels ESUs.** It doesn't change `enableExtendedSecurityUpdates`. Run [SetSQLServerESUSubscription.ps1](SetSQLServerESUSubscription.md) separately afterward.
 - **Preserves every other public extension setting**, tags, and extension properties through a verified GET-merge-PUT. Protected settings are never copied.
 
@@ -167,7 +167,7 @@ Each result contains `RowNumber`, `SubscriptionId`, `ResourceGroupName`, `Machin
 | Symptom | Check |
 | --- | --- |
 | Acknowledgement error | Supply only the acknowledgement that matches the selected value, and only after the license owner's decision. |
-| "never overwrites an existing value" | The host already has a `LicenseType`. Change it only through the Azure portal or Microsoft's sample after a licensing decision. |
+| "never overwrites an existing value" | The host already has a `LicenseType`. To switch it to `PAYG`, use [SetSQLServerPAYGLicense.ps1](SetSQLServerPAYGLicense.md); otherwise change it only through the Azure portal or Microsoft's sample after a licensing decision. |
 | Enterprise or missing inventory blocks `Paid` | If Enterprise is reported, confirm that every Enterprise instance on the host is core-based before you add `ConfirmCoreBasedEnterpriseLicense`; an Enterprise Server+CAL host must be `LicenseOnly`. If inventory is missing, refresh it and rerun, or add `ConfirmCoreBasedEnterpriseLicense` only after you verify the host's licenses independently. |
 | `LicenseOnly` refused while ESU is enabled | Cancel the ESU subscription first with [SetSQLServerESUSubscription.ps1](SetSQLServerESUSubscription.md) `-Action Disable`. |
 | CSP subscription warning with `PAYG` | Stop, and rerun with `ConsentToRecurringPAYG` only if the subscription is CSP-managed. |

@@ -1,7 +1,7 @@
 # SQL Server ESUs enabled by Azure Arc
 
 > [!IMPORTANT]
-> **Check `LicenseType` before you try to enable ESUs.** Onboarding can leave the extension's `LicenseType` empty (`Configuration needed`), and an empty value blocks ESU enrollment. The ESU subscription script never fills it in; that is a separate, explicitly acknowledged step. See [How LicenseType gets populated](#how-licensetype-gets-populated) and, after a licensing decision, use [SetSQLServerLicenseType.ps1](SetSQLServerLicenseType.md).
+> **Check `LicenseType` before you try to enable ESUs.** Onboarding can leave the extension's `LicenseType` empty (`Configuration needed`), and an empty value blocks ESU enrollment. The ESU subscription script never fills it in; that is a separate, explicitly acknowledged step. See [How LicenseType gets populated](#how-licensetype-gets-populated) and, after a licensing decision, use [SetSQLServerLicenseType.ps1](SetSQLServerLicenseType.md). To move a host to pay-as-you-go, including a host that is already `Paid` or `LicenseOnly`, use [SetSQLServerPAYGLicense.ps1](SetSQLServerPAYGLicense.md).
 
 ## Start with the object model
 
@@ -48,7 +48,8 @@ Changing `LicenseType` can change SQL Server software billing and use rights. Ch
 
 - [SetSQLServerESUSubscription.ps1](SetSQLServerESUSubscription.md) never sets or changes `LicenseType`. It only toggles `enableExtendedSecurityUpdates`. `Enable` requires the host to already be `Paid` or `PAYG`; `Disable` doesn't check `LicenseType`, so a customer can always stop ESU charges. For the reasons, see [Why LicenseType is never changed](SetSQLServerESUSubscription.md#why-licensetype-is-never-changed).
 - [InstallSQLServerArcExtension.ps1](InstallSQLServerArcExtension.md) sets `LicenseType` only when it installs a missing extension, and only to `Paid` or `LicenseOnly`. It never selects `PAYG`.
-- [SetSQLServerLicenseType.ps1](SetSQLServerLicenseType.md) is the only script that can select `PAYG`. It sets `Paid`, `PAYG`, or `LicenseOnly` only on hosts whose `LicenseType` is empty, never overwrites an existing value, and requires an explicit acknowledgement for the chosen value.
+- [SetSQLServerLicenseType.ps1](SetSQLServerLicenseType.md) sets `Paid`, `PAYG`, or `LicenseOnly` only on hosts whose `LicenseType` is empty, never overwrites an existing value, and requires an explicit acknowledgement for the chosen value.
+- [SetSQLServerPAYGLicense.ps1](SetSQLServerPAYGLicense.md) is the only script that changes an existing value, and only to `PAYG`. It switches a host whose live `LicenseType` still matches the reviewed `Empty`, `Paid`, or `LicenseOnly` value, requires an explicit billing acceptance, and refuses hosts that use a physical-core license unless you confirm that the license is already billed as `PAYG`.
 
 <a id="how-licensetype-gets-populated"></a>
 ## How LicenseType gets populated
@@ -73,7 +74,7 @@ Microsoft's own verification query reports an empty value as `Configuration need
 
 1. Find affected hosts with [CheckSQLServerESUStatus.ps1](CheckSQLServerESUStatus.md) or [SetSQLServerLicenseType.kql](../../../samples/SetSQLServerLicenseType.kql).
 2. The license owner decides the correct value for each whole host. See [Choose the value](SetSQLServerLicenseType.md#choose-the-value-impact-of-each-licensetype).
-3. Set it with [SetSQLServerLicenseType.ps1](SetSQLServerLicenseType.md) (`-DryRun` first), the Azure portal, or Microsoft's [modify-arc-sql-license-type.ps1](https://github.com/microsoft/sql-server-samples/tree/master/samples/manage/azure-arc-enabled-sql-server/modify-license-type) sample.
+3. Set it with [SetSQLServerLicenseType.ps1](SetSQLServerLicenseType.md) or, when the decision is `PAYG`, [SetSQLServerPAYGLicense.ps1](SetSQLServerPAYGLicense.md) (`-DryRun` first), the Azure portal, or Microsoft's [modify-arc-sql-license-type.ps1](https://github.com/microsoft/sql-server-samples/tree/master/samples/manage/azure-arc-enabled-sql-server/modify-license-type) sample.
 4. Then enable ESUs with [SetSQLServerESUSubscription.ps1](SetSQLServerESUSubscription.md).
 
 Sources: [Manage automatic connection](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-autodeploy?view=sql-server-ver17#specify-license-type), [Manage licensing and billing](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-license-billing?view=sql-server-ver17), and [Configure SQL Server enabled by Azure Arc](https://learn.microsoft.com/sql/sql-server/azure-arc/manage-configuration?view=sql-server-ver17).
@@ -111,15 +112,17 @@ Microsoft documents a physical-core unlimited-virtualization option that creates
 
 That resource does not replace VM configuration: intended VMs must still be connected to Arc, subscribed to ESUs, and configured to use the physical-core license. This repository does not create, update, terminate, delete, or apply that resource.
 
+The SQL Server software has a comparable physical-core `SQLServerLicense` resource for unlimited virtualization, billed with the `PAYG` or `Paid` plan. This repository doesn't change it either. Microsoft requires the license's billing plan to be switched from `Paid` to `PAYG` before the VMs it covers, so that the VMs aren't billed individually. [SetSQLServerPAYGLicense.ps1](SetSQLServerPAYGLicense.md) therefore refuses a VM whose extension applies `UsePhysicalCoreLicense` unless you confirm that every license covering it already uses the `PAYG` plan.
+
 ## Workflow implemented by this repository
 
-All five SQL scripts accept comma- or semicolon-delimited CSV input and automatically detect the delimiter from each script's required headers. Existing comma-separated samples remain valid; no delimiter parameter is needed. Keep the documented column names and billing acknowledgements unchanged, and quote fields containing the delimiter, quotes, or line breaks.
+All six SQL scripts accept comma- or semicolon-delimited CSV input and automatically detect the delimiter from each script's required headers. Existing comma-separated samples remain valid; no delimiter parameter is needed. Keep the documented column names and billing acknowledgements unchanged, and quote fields containing the delimiter, quotes, or line breaks.
 
 1. Generate or prepare the target CSV with [CheckSQLServerESUStatus.kql](../../../samples/CheckSQLServerESUStatus.kql) or the applicable sample.
 2. Run [TestSQLServerArcESUPrerequisites.ps1](TestSQLServerArcESUPrerequisites.md).
 3. If needed, run [InstallSQLServerArcExtension.ps1](InstallSQLServerArcExtension.md).
 4. Run [CheckSQLServerESUStatus.ps1](CheckSQLServerESUStatus.md) and check `LicenseType`.
-5. Only if `LicenseType` is empty, and after a licensing decision, preview and then run [SetSQLServerLicenseType.ps1](SetSQLServerLicenseType.md).
+5. Only if `LicenseType` is empty, and after a licensing decision, preview and then run [SetSQLServerLicenseType.ps1](SetSQLServerLicenseType.md). If the license owner decides to pay for the SQL Server software through Azure instead, including on a host that is already `Paid` or `LicenseOnly`, preview and then run [SetSQLServerPAYGLicense.ps1](SetSQLServerPAYGLicense.md).
 6. Preview and then run [SetSQLServerESUSubscription.ps1](SetSQLServerESUSubscription.md). It keeps the current `LicenseType` unchanged.
 7. Run the status check again.
 
